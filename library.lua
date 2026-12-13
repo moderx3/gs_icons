@@ -449,4 +449,103 @@ function Library:CreateWindow(options)
 	return win
 end
 
+function TabClass:CreateSlider(options)
+    options = options or {}
+
+    local name = options.Name or "Slider"
+    local min = options.Min or 0
+    local max = options.Max or 100
+    local value = math.clamp(options.Default or min, min, max)
+    local callback = options.Callback
+
+    local row = Instance.new("Frame")
+    row.Name = name .. "Slider"
+    row.Size = UDim2.new(1, 0, 0, 54)
+    row.BackgroundColor3 = THEME.Background
+    row.BorderSizePixel = 0
+    row.Parent = self._page
+    addCorner(row, 8)
+    addStroke(row, THEME.Border, 1)
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -60, 0, 22)
+    label.Position = UDim2.fromOffset(10, 4)
+    label.BackgroundTransparency = 1
+    label.Text = name
+    label.TextColor3 = THEME.TextPrimary
+    label.TextSize = 13
+    label.Font = Enum.Font.GothamMedium
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = row
+
+    local valueLabel = Instance.new("TextLabel")
+    valueLabel.Size = UDim2.fromOffset(40, 22)
+    valueLabel.Position = UDim2.new(1, -50, 0, 4)
+    valueLabel.BackgroundTransparency = 1
+    valueLabel.TextColor3 = THEME.TextSecondary
+    valueLabel.TextSize = 12
+    valueLabel.Font = Enum.Font.GothamMedium
+    valueLabel.Text = tostring(value)
+    valueLabel.Parent = row
+
+    local bar = Instance.new("Frame")
+    bar.Size = UDim2.new(1, -20, 0, 5)
+    bar.Position = UDim2.fromOffset(10, 37)
+    bar.BackgroundColor3 = THEME.Surface
+    bar.BorderSizePixel = 0
+    bar.Parent = row
+    addCorner(bar, 5)
+
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.new((value - min) / math.max(max - min, 1), 0, 1, 0)
+    fill.BackgroundColor3 = THEME.ActiveTab
+    fill.BorderSizePixel = 0
+    fill.Parent = bar
+    addCorner(fill, 5)
+
+    local dragging = false
+
+    local function setValue(newValue)
+        value = math.clamp(math.floor(newValue + 0.5), min, max)
+        fill.Size = UDim2.new((value - min) / math.max(max - min, 1), 0, 1, 0)
+        valueLabel.Text = tostring(value)
+
+        if callback then
+            callback(value)
+        end
+    end
+
+    local function update(input)
+        local width = math.max(bar.AbsoluteSize.X, 1)
+        local position = math.clamp((input.Position.X - bar.AbsolutePosition.X) / width, 0, 1)
+        setValue(min + (max - min) * position)
+    end
+
+    self._window:_track(bar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            update(input)
+        end
+    end))
+
+    self._window:_track(UserInputService.InputChanged:Connect(function(input)
+        if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+            update(input)
+        end
+    end))
+
+    self._window:_track(UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = false
+        end
+    end))
+
+    return {
+        Set = setValue,
+        Get = function()
+            return value
+        end
+    }
+end
+
 return Library
